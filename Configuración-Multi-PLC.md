@@ -1,531 +1,401 @@
-# 🚀 API Multi-PLC - Guía de Integración
+# ⚙️ Configuración Multi-PLC
 
-## Descripción General
+Esta página explica cómo configurar el sistema Multi-PLC de carousel_api v2.6.0 para gestionar múltiples máquinas carrusel desde una sola interfaz.
 
-La API Multi-PLC permite controlar múltiples carruseles industriales desde sistemas WMS externos mediante:
+---
 
-- **REST API**: Para operaciones puntuales
-- **WebSocket**: Para comunicación en tiempo real
+## 📋 Información General
 
-## 🏗️ Arquitectura
+El sistema Multi-PLC permite gestionar múltiples carruseles de forma centralizada, con soporte para:
+
+- **PLCs Reales**: Conexión directa a hardware Delta AS Series
+- **Simuladores**: Para desarrollo y pruebas
+- **Modo Híbrido**: Combinación de PLCs reales y simulados
+
+---
+
+## 📁 Archivo de Configuración
+
+### Ubicación
 
 ```
-┌─────────────┐    ┌──────────────┐    ┌─────────────────┐
-│   WMS       │    │  API Server  │    │  PLCs/Machines  │
-│             │◄──►│              │◄──►│                 │
-│ - REST      │    │ - Multi-PLC  │    │ - machine_1     │
-│ - WebSocket │    │ - WebSocket  │    │ - machine_2     │
-└─────────────┘    └──────────────┘    │ - machine_N     │
-                                       └─────────────────┘
+carousel_api/
+├── config_multi_plc.json    # Configuración principal
+└── config_backups/          # Respaldos automáticos
 ```
 
-## 📋 Configuración de Máquinas
-
-### Archivo: `config_multi_plc.json`
+### Estructura Base
 
 ```json
 {
-  "plc_machines": [
-    {
-      "id": "machine_1",
-      "name": "Carrusel Principal - Línea A",
-      "ip": "192.168.1.50",
-      "port": 3200,
-      "simulator": false,
-      "description": "Carrusel principal de la línea de producción A"
-    },
-    {
-      "id": "machine_2", 
-      "name": "Carrusel Secundario - Línea A",
-      "ip": "192.168.1.51",
-      "port": 3200,
-      "simulator": false,
-      "description": "Carrusel secundario de respaldo"
-    }
-  ],
-  "api_config": {
-    "port": 5000,
-    "websocket_port": 8765
-  }
-}
-```
-
-## 🌐 REST API Endpoints
-
-### Base URL: `http://localhost:5000`
-
-### 1. Listar Máquinas
-
-```http
-GET /v1/machines
-```
-
-**Respuesta:**
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "machine_1",
+  "system": {
+    "mode": "multi_plc",
+    "version": "2.6.0",
+    "debug": false,
+    "max_concurrent_operations": 5
+  },
+  "machines": {
+    "machine_1": {
       "name": "Carrusel Principal - Línea A",
       "ip": "192.168.1.50",
       "port": 3200,
       "type": "Real PLC",
-      "status": "available"
-    }
-  ],
-  "error": null,
-  "code": null
-}
-```
-
-### 2. Estado de Máquina Específica
-
-```http
-GET /v1/machines/{machine_id}/status
-```
-
-**Ejemplo:**
-
-```http
-GET /v1/machines/machine_1/status
-```
-
-**Respuesta:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "position": 3,
-    "status": {
-      "moving": false,
-      "ready": true,
-      "error": false
-    },
-    "raw_status": 128,
-    "timestamp": "2025-03-13T10:30:00"
-  },
-  "error": null,
-  "code": null
-}
-```
-
-### 3. Enviar Comando a Máquina
-
-```http
-POST /v1/machines/{machine_id}/command
-Content-Type: application/json
-
-{
-  "command": 1,
-  "argument": 5
-}
-```
-
-**Respuesta:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "command_sent": 1,
-    "argument": 5,
-    "result": "Comando ejecutado correctamente",
-    "timestamp": "2025-03-13T10:30:00"
-  },
-  "error": null,
-  "code": null
-}
-```
-
-### 4. Mover a Posición Específica
-
-```http
-POST /v1/machines/{machine_id}/move
-Content-Type: application/json
-
-{
-  "position": 7
-}
-```
-
-## 🔌 WebSocket API
-
-### URL: `ws://localhost:8765`
-
-### Conexión y Mensajes
-
-#### 1. Mensaje de Bienvenida (Automático)
-
-```json
-{
-  "type": "welcome",
-  "timestamp": "2025-03-13T10:30:00.000Z",
-  "mode": "multi-plc",
-  "server_info": {
-    "version": "1.0.0",
-    "capabilities": ["status_updates", "command_execution", "real_time_notifications"]
-  },
-  "machines": [
-    {
-      "id": "machine_1",
-      "name": "Carrusel Principal",
-      "ip": "192.168.1.50",
-      "port": 3200
-    }
-  ]
-}
-```
-
-#### 2. Solicitar Estado
-
-**Enviar:**
-
-```json
-{
-  "type": "get_status",
-  "machine_id": "machine_1",
-  "timestamp": "2025-03-13T10:30:00.000Z"
-}
-```
-
-**Recibir:**
-
-```json
-{
-  "type": "machine_status",
-  "machine_id": "machine_1",
-  "status": {
-    "position": 3,
-    "status": {
-      "moving": false,
-      "ready": true
-    }
-  },
-  "timestamp": "2025-03-13T10:30:00.000Z"
-}
-```
-
-#### 3. Enviar Comando
-
-**Enviar:**
-
-```json
-{
-  "type": "send_command",
-  "machine_id": "machine_1",
-  "command": 1,
-  "argument": 5,
-  "timestamp": "2025-03-13T10:30:00.000Z"
-}
-```
-
-**Recibir:**
-
-```json
-{
-  "type": "command_result",
-  "machine_id": "machine_1",
-  "command": 1,
-  "argument": 5,
-  "result": {
-    "success": true,
-    "message": "Movimiento iniciado a posición 5"
-  },
-  "timestamp": "2025-03-13T10:30:00.000Z"
-}
-```
-
-#### 4. Broadcast de Estado (Automático cada 2 segundos)
-
-```json
-{
-  "type": "status_broadcast",
-  "status": {
-    "machine_1": {
-      "position": 3,
-      "status": {
-        "moving": false,
-        "ready": true
-      }
+      "enabled": true,
+      "description": "Carrusel principal de la línea de producción A",
+      "connection_timeout": 5.0,
+      "retry_attempts": 3,
+      "positions": 24
     },
     "machine_2": {
-      "position": 7,
-      "status": {
-        "moving": true,
-        "ready": false
-      }
+      "name": "Carrusel Secundario - Línea A", 
+      "ip": "192.168.1.51",
+      "port": 3200,
+      "type": "Simulator",
+      "enabled": true,
+      "description": "Carrusel secundario de respaldo",
+      "connection_timeout": 5.0,
+      "retry_attempts": 3,
+      "positions": 32
     }
   },
-  "timestamp": "2025-03-13T10:30:00.000Z"
+  "networking": {
+    "api_host": "0.0.0.0",
+    "api_port": 5000,
+    "websocket_host": "0.0.0.0", 
+    "websocket_port": 8765,
+    "web_host": "0.0.0.0",
+    "web_port": 8181
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "carousel_api.log",
+    "max_size_mb": 10,
+    "backup_count": 5
+  }
 }
 ```
-
-#### 5. Notificación de Comando Ejecutado por Otro Cliente
-
-```json
-{
-  "type": "command_executed",
-  "machine_id": "machine_1",
-  "command": 1,
-  "argument": 5,
-  "timestamp": "2025-03-13T10:30:00.000Z"
-}
-```
-
-## 💻 Ejemplos de Código
-
-### Python (REST API)
-
-```python
-import requests
-import json
-
-# Configuración
-BASE_URL = "http://localhost:5000"
-headers = {"Content-Type": "application/json"}
-
-# Listar máquinas
-response = requests.get(f"{BASE_URL}/v1/machines")
-machines = response.json()["data"]
-print(f"Máquinas disponibles: {len(machines)}")
-
-# Obtener estado de máquina
-machine_id = "machine_1"
-response = requests.get(f"{BASE_URL}/v1/machines/{machine_id}/status")
-status = response.json()["data"]
-print(f"Posición actual: {status['position']}")
-
-# Mover a posición 5
-command_data = {"command": 1, "argument": 5}
-response = requests.post(
-    f"{BASE_URL}/v1/machines/{machine_id}/command",
-    headers=headers,
-    data=json.dumps(command_data)
-)
-result = response.json()
-print(f"Comando resultado: {result}")
-```
-
-### Python (WebSocket)
-
-```python
-import asyncio
-import websockets
-import json
-
-async def wms_client():
-    uri = "ws://localhost:8765"
-    
-    async with websockets.connect(uri) as websocket:
-        # Esperar mensaje de bienvenida
-        welcome = await websocket.recv()
-        data = json.loads(welcome)
-        print(f"Conectado en modo: {data['mode']}")
-        
-        # Solicitar estado
-        await websocket.send(json.dumps({
-            "type": "get_status",
-            "machine_id": "machine_1"
-        }))
-        
-        # Recibir respuesta
-        response = await websocket.recv()
-        status = json.loads(response)
-        print(f"Estado: {status}")
-        
-        # Enviar comando
-        await websocket.send(json.dumps({
-            "type": "send_command",
-            "machine_id": "machine_1",
-            "command": 1,
-            "argument": 5
-        }))
-
-# Ejecutar
-asyncio.run(wms_client())
-```
-
-### C# (.NET)
-
-```csharp
-using System;
-using System.Net.Http;
-using System.Text;
-using System.Threading.Tasks;
-using Newtonsoft.Json;
-
-public class WMSClient
-{
-    private readonly HttpClient _httpClient;
-    private readonly string _baseUrl = "http://localhost:5000";
-    
-    public WMSClient()
-    {
-        _httpClient = new HttpClient();
-    }
-    
-    public async Task<dynamic> GetMachinesAsync()
-    {
-        var response = await _httpClient.GetAsync($"{_baseUrl}/v1/machines");
-        var content = await response.Content.ReadAsStringAsync();
-        return JsonConvert.DeserializeObject(content);
-    }
-    
-    public async Task<dynamic> SendCommandAsync(string machineId, int command, int? argument = null)
-    {
-        var payload = new { command = command, argument = argument };
-        var json = JsonConvert.SerializeObject(payload);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
-        
-        var response = await _httpClient.PostAsync(
-            $"{_baseUrl}/v1/machines/{machineId}/command", 
-            content
-        );
-        
-        var responseContent = await response.Content.ReadAsStringAsync();
-        return JsonConvert.DeserializeObject(responseContent);
-    }
-}
-```
-
-## 🚦 Códigos de Estado
-
-| Código | Descripción |
-|--------|-------------|
-| 200 | Operación exitosa |
-| 400 | Parámetros inválidos |
-| 404 | Máquina no encontrada |
-| 409 | Máquina ocupada |
-| 500 | Error interno del servidor |
-
-## 🔧 Comandos PLC
-
-| Comando | Descripción | Argumento |
-|---------|-------------|-----------|
-| 0 | Estado actual | N/A |
-| 1 | Mover a posición | Posición (0-9) |
-| 2 | Parar movimiento | N/A |
-| 3 | Reset | N/A |
-| 4 | Calibrar | N/A |
-
-## 🛡️ Seguridad y Mejores Prácticas
-
-### 1. Autenticación (Futuro)
-
-- Implementar tokens JWT
-- Validación de origen IP
-- Rate limiting
-
-### 2. Manejo de Errores
-
-```python
-try:
-    response = requests.get(f"{BASE_URL}/v1/machines/{machine_id}/status")
-    if response.status_code == 200:
-        data = response.json()
-        if data["success"]:
-            # Procesar datos
-            pass
-        else:
-            print(f"Error: {data['error']}")
-    else:
-        print(f"HTTP Error: {response.status_code}")
-except requests.exceptions.RequestException as e:
-    print(f"Connection Error: {e}")
-```
-
-### 3. Reconexión WebSocket
-
-```python
-async def robust_websocket_client():
-    max_retries = 5
-    retry_count = 0
-    
-    while retry_count < max_retries:
-        try:
-            async with websockets.connect("ws://localhost:8765") as websocket:
-                # Cliente WebSocket normal
-                retry_count = 0  # Reset en conexión exitosa
-                
-        except websockets.exceptions.ConnectionClosed:
-            retry_count += 1
-            await asyncio.sleep(2 ** retry_count)  # Backoff exponencial
-```
-
-## 📊 Monitoreo y Logs
-
-### Logs de API
-
-- Ubicación: `logs/carousel_api.log`
-- Formato: `timestamp - logger - level - message`
-- Rotación automática
-
-### Métricas Importantes
-
-- Tiempo de respuesta por endpoint
-- Número de clientes WebSocket conectados
-- Errores de comunicación PLC
-- Comandos ejecutados por máquina
-
-## 🔄 Integración con WMS
-
-### Flujo Típico
-
-1. **Conexión**: WMS se conecta vía WebSocket
-2. **Descubrimiento**: Obtiene lista de máquinas disponibles
-3. **Suscripción**: Se suscribe a actualizaciones de estado
-4. **Operación**: Envía comandos según necesidades
-5. **Monitoreo**: Recibe broadcasts de estado en tiempo real
-
-### Casos de Uso Comunes
-
-- **Picking**: Mover carrusel a posición de producto
-- **Inventario**: Consultar estado de todas las máquinas
-- **Mantenimiento**: Monitorear errores y alertas
-- **Sincronización**: Coordinar múltiples carruseles
-
-## 🆘 Troubleshooting
-
-### Problemas Comunes
-
-1. **Error 404 - Máquina no encontrada**
-   - Verificar ID de máquina en configuración
-   - Comprobar archivo `config_multi_plc.json`
-
-2. **Error 500 - Error de comunicación**
-   - Verificar conectividad de red al PLC
-   - Comprobar que el PLC esté encendido
-
-3. **WebSocket desconexión**
-   - Implementar reconexión automática
-   - Verificar firewall y puertos
-
-### Diagnóstico
-
-```bash
-# Verificar API está ejecutándose
-curl http://localhost:5000/v1/health
-
-# Probar conectividad WebSocket
-wscat -c ws://localhost:8765
-
-# Ver logs en tiempo real
-tail -f logs/carousel_api.log
-```
-
-## 📞 Soporte
-
-Para soporte técnico contactar:
-
-- **Email**: <soporte@iapunto.com>
-- **Teléfono**: +57 (316) 376 9935
-- **Documentación**: [Wiki interno]
 
 ---
 
-**Versión**: 1.0.0  
-**Última actualización**: 2025-06-24  
-**Autor**: IA Punto: Soluciones Tecnológicas
+## 🏭 Configuración de Máquinas
+
+### Parámetros de Máquina
+
+| Parámetro | Tipo | Requerido | Descripción |
+|-----------|------|-----------|-------------|
+| `name` | string | ✅ | Nombre descriptivo de la máquina |
+| `ip` | string | ✅ | Dirección IP del PLC |
+| `port` | integer | ✅ | Puerto de comunicación (típicamente 3200) |
+| `type` | string | ✅ | "Real PLC" o "Simulator" |
+| `enabled` | boolean | ✅ | Si la máquina está habilitada |
+| `description` | string | ❌ | Descripción adicional |
+| `connection_timeout` | float | ❌ | Timeout de conexión en segundos (default: 5.0) |
+| `retry_attempts` | integer | ❌ | Intentos de reconexión (default: 3) |
+| `positions` | integer | ❌ | Número de posiciones del carrusel (default: 24) |
+
+### Ejemplo: PLC Real
+
+```json
+{
+  "machine_production": {
+    "name": "Carrusel Producción - Zona 1",
+    "ip": "192.168.100.10",
+    "port": 3200,
+    "type": "Real PLC",
+    "enabled": true,
+    "description": "Carrusel principal de la zona de producción",
+    "connection_timeout": 10.0,
+    "retry_attempts": 5,
+    "positions": 48
+  }
+}
+```
+
+### Ejemplo: Simulador
+
+```json
+{
+  "machine_test": {
+    "name": "Carrusel Pruebas - Desarrollo",
+    "ip": "127.0.0.1",
+    "port": 3200,
+    "type": "Simulator",
+    "enabled": true,
+    "description": "Simulador para desarrollo y testing",
+    "connection_timeout": 2.0,
+    "retry_attempts": 1,
+    "positions": 24
+  }
+}
+```
+
+---
+
+## 🌐 Configuración de Red
+
+### Puertos del Sistema
+
+| Servicio | Puerto Default | Configurable | Descripción |
+|----------|----------------|--------------|-------------|
+| API REST | 5000 | ✅ | Endpoints de la API |
+| WebSocket | 8765 | ✅ | Comunicación en tiempo real |
+| Web App | 8181 | ✅ | Interfaz web |
+
+### Configuración de Red
+
+```json
+{
+  "networking": {
+    "api_host": "0.0.0.0",        // Acepta conexiones de cualquier IP
+    "api_port": 5000,             // Puerto de la API REST
+    "websocket_host": "0.0.0.0",  // Host del WebSocket
+    "websocket_port": 8765,       // Puerto del WebSocket
+    "web_host": "0.0.0.0",        // Host de la aplicación web
+    "web_port": 8181,             // Puerto de la aplicación web
+    "cors_enabled": true,         // Habilitar CORS
+    "cors_origins": ["*"]         // Orígenes permitidos
+  }
+}
+```
+
+---
+
+## 📊 Configuración de Logging
+
+### Niveles de Log
+
+- **DEBUG**: Información detallada de depuración
+- **INFO**: Información general de operación
+- **WARNING**: Advertencias que no detienen la operación
+- **ERROR**: Errores que afectan la funcionalidad
+- **CRITICAL**: Errores críticos que detienen el sistema
+
+### Configuración de Logs
+
+```json
+{
+  "logging": {
+    "level": "INFO",
+    "file": "carousel_api.log",
+    "max_size_mb": 10,
+    "backup_count": 5,
+    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    "console_output": true
+  }
+}
+```
+
+---
+
+## 🛠️ Configuración Avanzada
+
+### Sistema de Respaldos
+
+El sistema crea respaldos automáticos de la configuración:
+
+```
+config_backups/
+├── config_multi_plc_backup_20250127_103045.json
+├── config_multi_plc_backup_20250127_084521.json
+└── config_multi_plc_backup_20250126_165432.json
+```
+
+### Configuración de Rendimiento
+
+```json
+{
+  "system": {
+    "max_concurrent_operations": 10,  // Operaciones simultáneas máximas
+    "operation_timeout": 30.0,        // Timeout de operaciones en segundos
+    "status_polling_interval": 1.0,   // Intervalo de polling en segundos
+    "connection_pool_size": 20,       // Tamaño del pool de conexiones
+    "enable_caching": true,           // Habilitar cache de estados
+    "cache_ttl": 5.0                  // TTL del cache en segundos
+  }
+}
+```
+
+---
+
+## 🚀 Guía de Setup
+
+### 1. Configuración Inicial
+
+```bash
+# Copiar archivo de ejemplo
+cp config_multi_plc.json.example config_multi_plc.json
+
+# Editar configuración
+nano config_multi_plc.json
+```
+
+### 2. Validar Configuración
+
+```bash
+# Ejecutar en modo de validación
+python main.py --validate-config
+
+# Ver configuración actual
+python -c "
+import json
+with open('config_multi_plc.json') as f:
+    config = json.load(f)
+    print(json.dumps(config, indent=2))
+"
+```
+
+### 3. Probar Conectividad
+
+```bash
+# Probar conexión a máquinas
+python -c "
+from controllers.carousel_controller import CarouselController
+controller = CarouselController()
+controller.test_all_connections()
+"
+```
+
+---
+
+## 🔧 Troubleshooting
+
+### Problemas Comunes
+
+#### Error de Conexión
+
+```
+ERROR - Could not connect to machine_1 at 192.168.1.50:3200
+```
+
+**Solución:**
+
+1. Verificar IP y puerto en la configuración
+2. Comprobar conectividad de red: `ping 192.168.1.50`
+3. Verificar que el PLC esté encendido y accesible
+
+#### Puerto en Uso
+
+```
+ERROR - Port 5000 already in use
+```
+
+**Solución:**
+
+1. Cambiar el puerto en `networking.api_port`
+2. O detener el proceso que usa el puerto: `netstat -ano | findstr :5000`
+
+#### Configuración Inválida
+
+```
+ERROR - Invalid configuration format
+```
+
+**Solución:**
+
+1. Validar JSON: `python -m json.tool config_multi_plc.json`
+2. Revisar sintaxis y parámetros requeridos
+
+---
+
+## 📝 Ejemplos de Configuración
+
+### Configuración Mínima
+
+```json
+{
+  "system": {
+    "mode": "multi_plc",
+    "version": "2.6.0"
+  },
+  "machines": {
+    "machine_1": {
+      "name": "Carrusel Principal",
+      "ip": "192.168.1.50",
+      "port": 3200,
+      "type": "Real PLC",
+      "enabled": true
+    }
+  }
+}
+```
+
+### Configuración de Producción
+
+```json
+{
+  "system": {
+    "mode": "multi_plc",
+    "version": "2.6.0",
+    "debug": false,
+    "max_concurrent_operations": 20
+  },
+  "machines": {
+    "line_a_primary": {
+      "name": "Línea A - Carrusel Principal",
+      "ip": "192.168.100.10",
+      "port": 3200,
+      "type": "Real PLC",
+      "enabled": true,
+      "description": "Carrusel principal línea A",
+      "connection_timeout": 10.0,
+      "retry_attempts": 5,
+      "positions": 48
+    },
+    "line_a_secondary": {
+      "name": "Línea A - Carrusel Respaldo",
+      "ip": "192.168.100.11", 
+      "port": 3200,
+      "type": "Real PLC",
+      "enabled": true,
+      "description": "Carrusel respaldo línea A",
+      "connection_timeout": 10.0,
+      "retry_attempts": 5,
+      "positions": 48
+    },
+    "line_b_primary": {
+      "name": "Línea B - Carrusel Principal",
+      "ip": "192.168.100.20",
+      "port": 3200,
+      "type": "Real PLC",
+      "enabled": true,
+      "description": "Carrusel principal línea B",
+      "connection_timeout": 10.0,
+      "retry_attempts": 5,
+      "positions": 32
+    }
+  },
+  "networking": {
+    "api_host": "0.0.0.0",
+    "api_port": 5000,
+    "websocket_host": "0.0.0.0",
+    "websocket_port": 8765,
+    "web_host": "0.0.0.0",
+    "web_port": 8181
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "carousel_api.log",
+    "max_size_mb": 50,
+    "backup_count": 10
+  }
+}
+```
+
+---
+
+## 🔗 Enlaces Relacionados
+
+- **[Arquitectura del Sistema](Arquitectura-del-Sistema)** - Diseño general del sistema
+- **[Instalación y Configuración](Instalación-y-Configuración)** - Guía de instalación
+- **[FAQ y Troubleshooting](FAQ-y-Troubleshooting)** - Solución de problemas comunes
+- **[API REST Reference](API-REST-Reference)** - Documentación de endpoints
+
+---
+
+## 📞 Soporte
+
+Para problemas de configuración específicos:
+
+- 🐛 **Issues:** [GitHub Issues](https://github.com/iapunto/carousel_api/issues)
+- 📧 **Email:** <soporte@iapunto.com>
+- 📚 **Documentación:** [Wiki Principal](Home)
